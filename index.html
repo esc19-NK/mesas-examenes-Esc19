@@ -146,4 +146,1012 @@
         }
         .tab-btn {
             background-color: transparent; color: #64748b; padding: 10px 20px; 
-            border: none; font
+            border: none; font-size: 16px; cursor: pointer; border-bottom: 3px solid transparent;
+            margin-right: 10px; border-radius: 0;
+        }
+        .tab-btn:hover { color: var(--primary); background-color: #f8fafc;}
+        .tab-btn.active {
+            color: var(--primary); border-bottom: 3px solid var(--primary); font-weight: bold;
+        }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .admin-only { display: none; }
+        .th-acciones { display: none; }
+    </style>
+</head>
+<body>
+
+<!-- PANTALLA DE LOGIN -->
+<div id="loginView" class="container">
+    <h2>Acceso al Sistema</h2>
+    <p style="color: #475569; margin-bottom: 14px;">Inscripción a Mesas de Exámenes</p>
+    <div id="loginPeriodoAviso" class="periodo-banner periodo-cargando">⏳ Verificando estado de la inscripción...</div>
+    <button id="btnEstudianteLogin" onclick="login('student')" disabled style="background-color: #2563eb; width: 100%; margin-bottom: 10px;">👨‍🎓 Ingresar como Estudiante</button>
+    <button onclick="showAdminLogin()" style="background-color: #475569; width: 100%;">⚙️ Ingresar como Administrador</button>
+    
+    <div id="adminLoginArea" style="display: none; margin-top: 15px;">
+        <input type="password" id="adminPass" placeholder="Contraseña..." style="width: 100%; margin-bottom: 10px;">
+        <button onclick="login('admin')" style="background-color: #16a34a; width: 100%;">Ingresar</button>
+    </div>
+</div>
+
+<!-- PANTALLA PRINCIPAL DE LA APP -->
+<div id="appView" style="display: none;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <h2 style="margin: 0;">Ficha de Inscripción</h2>
+        <button onclick="logout()" style="background-color: #dc2626; padding: 6px 12px; font-size: 13px; width: auto;">Cerrar Sesión</button>
+    </div>
+
+    <!-- Pestañas de Navegación (Solo Admin) -->
+    <div id="adminTabs" class="tabs-container">
+        <button id="btnTabInscripciones" class="tab-btn active" onclick="switchTab('tabInscripciones', 'btnTabInscripciones')">📝 Inscripciones</button>
+        <button id="btnTabActas" class="tab-btn" onclick="switchTab('tabActas', 'btnTabActas')">📄 Generar Actas (PDF)</button>
+    </div>
+
+    <!-- PESTAÑA 1: INSCRIPCIONES (Por defecto) -->
+    <div id="tabInscripciones" class="tab-content active">
+        <div id="successMsg">¡Operación realizada con éxito!</div>
+
+        <!-- CONFIGURACIÓN DE FECHAS LÍMITE (SOLO ADMIN) -->
+        <div class="admin-panel admin-only" style="background-color: #eff6ff; border-color: #bfdbfe;">
+            <h3>⏱️ Control de Período de Inscripción (Acceso para Estudiantes)</h3>
+            <p style="margin: 0 0 12px 0; font-size: 13px; color: #1e3a8a;">
+                Si la Rectora autoriza extender o modificar el plazo, cambiá las fechas aquí y presioná <b>Guardar Período</b>. Los cambios se aplican al instante para todos los alumnos.
+            </p>
+            <div class="filter-bar">
+                <div class="form-group">
+                    <label>Inicio de inscripción</label>
+                    <input type="datetime-local" id="configFechaInicio">
+                </div>
+                <div class="form-group">
+                    <label>Cierre de inscripción (Fecha límite)</label>
+                    <input type="datetime-local" id="configFechaFin">
+                </div>
+                <div class="form-group">
+                    <label>Modo de acceso</label>
+                    <select id="configCierreManual">
+                        <option value="auto">Automático (según fechas)</option>
+                        <option value="cerrado">Cierre manual inmediato</option>
+                    </select>
+                </div>
+            </div>
+            <div class="admin-config-actions">
+                <button type="button" id="btnGuardarConfig" onclick="guardarConfigFechas()" style="background-color: #2563eb; padding: 9px 16px; font-size: 13px;">💾 Guardar Período</button>
+                <button type="button" onclick="extenderUnDia()" style="background-color: #0284c7; padding: 9px 14px; font-size: 13px;">➕ Extender 1 día</button>
+            </div>
+            <div id="configEstadoMsg" class="contador-badge"></div>
+        </div>
+
+        <div class="container">
+            <form id="formInscripcion">
+                <input type="hidden" id="registroId">
+                <h3 style="margin-top: 0; font-size: 16px; color: #333;">Datos del Alumno</h3>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Nombre del Alumno</label>
+                        <input type="text" id="nombre" required placeholder="Ej: PÉREZ, JUAN" style="text-transform: uppercase;" autocomplete="off">
+                    </div>
+                    <div class="form-group">
+                        <label>DNI</label>
+                        <input type="text" id="dni" required inputmode="numeric" maxlength="8" pattern="[0-9]{1,8}" placeholder="Solo números, sin puntos (máx. 8)" autocomplete="off">
+                    </div>
+                    <div class="form-group">
+                        <label>Año que cursa actualmente</label>
+                        <select id="cursoActual" required>
+                            <option value="">Seleccionar...</option>
+                            <option value="2do Año">2do Año</option><option value="3er Año">3er Año</option>
+                            <option value="4to Año">4to Año</option><option value="5to Año">5to Año</option>
+                            <option value="6to Año">6to Año</option><option value="Egresado">Egresado</option>
+                        </select>
+                    </div>
+                </div>
+
+                <h3 style="font-size: 16px; color: #333; margin-top: 20px;">Materias a Rendir</h3>
+                <div class="materia-box" id="boxMat1">
+                    <h4>Materia 1</h4>
+                    <div class="form-grid">
+                        <div class="form-group"><label>Curso y Div. Adeudado</label><select id="cursoA1" class="curso-select" data-target="materia1" required><option value="">Seleccionar...</option></select></div>
+                        <div class="form-group"><label>Materia Adeudada</label><select id="materia1" required disabled><option value="">Seleccione primero el curso...</option></select></div>
+                    </div>
+                </div>
+
+                <div class="materia-box" id="boxMat2" style="display: none;">
+                    <h4>Materia 2</h4><button type="button" class="btn-remove-mat" onclick="hideMateria(2)">✖ Quitar</button>
+                    <div class="form-grid">
+                        <div class="form-group"><label>Curso y Div. Adeudado</label><select id="cursoA2" class="curso-select" data-target="materia2"><option value="">Seleccionar...</option></select></div>
+                        <div class="form-group"><label>Materia Adeudada</label><select id="materia2" disabled><option value="">Seleccione primero el curso...</option></select></div>
+                    </div>
+                </div>
+
+                <div class="materia-box" id="boxMat3" style="display: none;">
+                    <h4>Materia 3</h4><button type="button" class="btn-remove-mat" onclick="hideMateria(3)">✖ Quitar</button>
+                    <div class="form-grid">
+                        <div class="form-group"><label>Curso y Div. Adeudado</label><select id="cursoA3" class="curso-select" data-target="materia3"><option value="">Seleccionar...</option></select></div>
+                        <div class="form-group"><label>Materia Adeudada</label><select id="materia3" disabled><option value="">Seleccione primero el curso...</option></select></div>
+                    </div>
+                </div>
+
+                <button type="button" id="btnAddMateria" class="btn-add-materia" onclick="showNextMateria()">➕ Añadir otra materia</button>
+                <button type="submit" class="btn-submit" id="btnSubmit">Confirmar Inscripción</button>
+                <button type="button" class="btn-cancel" id="btnCancel" onclick="cancelarEdicion()">Cancelar Edición</button>
+            </form>
+        </div>
+
+        <!-- FILTRO POR RANGO DE FECHAS Y TABLA (SOLO ADMIN) -->
+        <div class="admin-only">
+            <div class="admin-panel">
+                <h3>🔎 Filtrar Inscriptos por Rango de Fechas</h3>
+                <div class="filter-bar">
+                    <div class="form-group">
+                        <label>Inscriptos desde</label>
+                        <input type="date" id="filtroDesde" onchange="renderTabla()">
+                    </div>
+                    <div class="form-group">
+                        <label>Inscriptos hasta</label>
+                        <input type="date" id="filtroHasta" onchange="renderTabla()">
+                    </div>
+                    <button type="button" class="btn-secondary" onclick="limpiarFiltroFechas()">Mostrar Todos</button>
+                </div>
+                <div id="contadorInscriptos" class="contador-badge"></div>
+            </div>
+
+            <div style="overflow-x: auto;">
+                <table>
+                    <thead>
+                        <tr><th>Fecha</th><th>Curso Adeudado</th><th>Materia</th><th>Alumno</th><th>DNI</th><th>Curso Actual</th><th class="th-acciones">Acciones</th></tr>
+                    </thead>
+                    <tbody id="tablaBody"></tbody>
+                </table>
+            </div>
+
+            <!-- Exportar Excel solo Admin (respeta el filtro activo) -->
+            <button onclick="exportarExcel()" class="btn-export">📊 Exportar Planilla a Excel (según filtro actual)</button>
+        </div>
+    </div>
+
+    <!-- PESTAÑA 2: GENERAR ACTAS (Solo Admin) -->
+    <div id="tabActas" class="tab-content">
+        <div class="container" style="background-color: #fffbeb; border: 1px solid #fde68a;">
+            <h3 style="margin-top: 0; font-size: 18px; color: #b45309;">📄 Configurar Acta Volante</h3>
+            <p style="font-size: 14px; color: #92400e; margin-bottom: 16px;">Complete los datos de la mesa. Si desea incluir únicamente alumnos del segundo llamado, seleccione el rango de fechas de inscripción abajo.</p>
+            
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>Institución</label>
+                    <input type="text" id="actaEscuela" value='ESCUELA SECUNDARIA N° 19 - "PDTE. NÉSTOR C. KIRCHNER"'>
+                </div>
+                <div class="form-group">
+                    <label>Curso y Div.</label>
+                    <select id="actaCurso" class="curso-select" data-target="actaMateria">
+                        <option value="">Seleccionar...</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Materia</label>
+                    <select id="actaMateria" disabled>
+                        <option value="">Seleccione primero el curso...</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Fecha de Examen</label>
+                    <input type="date" id="actaFecha">
+                </div>
+                <div class="form-group">
+                    <label>Turno</label>
+                    <select id="actaTurno">
+                        <option value="MAÑANA">Mañana</option>
+                        <option value="TARDE">Tarde</option>
+                        <option value="NOCHE">Noche</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Condición</label>
+                    <select id="actaCondicion">
+                        <option value="REGULARES">Regulares</option>
+                        <option value="PREVIOS">Previos</option>
+                        <option value="LIBRES">Libres</option>
+                        <option value="EQUIVALENCIAS">Equivalencias</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Inscriptos desde (Opcional)</label>
+                    <input type="date" id="actaFiltroDesde">
+                </div>
+                <div class="form-group">
+                    <label>Inscriptos hasta (Opcional)</label>
+                    <input type="date" id="actaFiltroHasta">
+                </div>
+                
+                <button type="button" class="btn-pdf" onclick="generarActaPDF()">🔍 Generar Vista Previa del Acta (PDF)</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- CARTEL MODAL DE INSCRIPCIÓN EXITOSA -->
+<div id="modalExito" class="modal-overlay">
+    <div class="modal-box">
+        <div class="modal-icon">✅</div>
+        <h3 class="modal-title">¡Inscripción exitosa!</h3>
+        <p class="modal-text">Tu inscripción quedó registrada correctamente. Te recomendamos sacar una captura de pantalla como comprobante.</p>
+        <div id="modalResumen" class="modal-resumen"></div>
+        <button type="button" onclick="cerrarModalExito()" style="background-color: #16a34a; width: 100%; font-size: 15px;">Aceptar</button>
+    </div>
+</div>
+
+<!-- CARTEL MODAL DE PERÍODO CERRADO -->
+<div id="modalCerrado" class="modal-overlay">
+    <div class="modal-box">
+        <div class="modal-icon">🔒</div>
+        <h3 class="modal-title-cerrado">Período de inscripción cerrado</h3>
+        <p id="modalCerradoTexto" class="modal-text"></p>
+        <button type="button" onclick="cerrarModalCerrado()" style="background-color: #dc2626; width: 100%; font-size: 15px;">Entendido</button>
+    </div>
+</div>
+
+<!-- LIBRERÍAS DE FIREBASE (MÓDULOS) -->
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.10.0/firebase-app.js";
+    import { getFirestore, collection, addDoc, onSnapshot, doc, updateDoc, deleteDoc, setDoc, serverTimestamp, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.10.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDuoKN8IOsHqe5xjOp8MAKzASZiSS2li74",
+      authDomain: "mesas-examenes.firebaseapp.com",
+      projectId: "mesas-examenes",
+      storageBucket: "mesas-examenes.firebasestorage.app",
+      messagingSenderId: "249027700620",
+      appId: "1:249027700620:web:647d74efa684c6225ad8a9",
+      measurementId: "G-N16R6E99XJ"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const inscripcionesCol = collection(db, "inscripciones");
+    const configDocRef = doc(db, "configuracion", "inscripcion");
+
+    let currentUser = null;
+    let inscripciones = [];
+    let unsubscribeInscripciones = null;
+    let configCargada = false;
+
+    // Valores por defecto del 2° llamado (el Administrador puede modificarlos desde su panel)
+    let configFechas = {
+        fechaInicio: "2026-12-15T00:00",
+        fechaFin: "2026-12-16T23:59",
+        cierreManual: false
+    };
+
+    const materiasPorCurso = {
+        "1° A": ["LENGUA Y LITERATURA", "MATEMATICA", "HISTORIA", "GEOGRAFIA", "BIOLOGIA", "FISICO-QUIMICA", "EDUCACION TECNOLOGICA", "ARTES VISUALES", "MUSICA", "EDUCACION FISICA", "LENGUAS EXTRANJERAS: INGLES", "FORMACION ETICA Y CIUDADANA"],
+        "1° B": ["LENGUA Y LITERATURA", "MATEMATICA", "HISTORIA", "GEOGRAFIA", "BIOLOGIA", "FISICO-QUIMICA", "EDUCACION TECNOLOGICA", "ARTES VISUALES", "MUSICA", "EDUCACION FISICA", "LENGUAS EXTRANJERAS: INGLES", "FORMACION ETICA Y CIUDADANA"],
+        "1° C": ["LENGUA Y LITERATURA", "MATEMATICA", "HISTORIA", "GEOGRAFIA", "BIOLOGIA", "FISICO-QUIMICA", "EDUCACION TECNOLOGICA", "ARTES VISUALES", "MUSICA", "EDUCACION FISICA", "LENGUAS EXTRANJERAS: INGLES", "FORMACION ETICA Y CIUDADANA"],
+        "2° A": ["LENGUA Y LITERATURA", "MATEMATICA", "HISTORIA", "GEOGRAFIA", "BIOLOGIA", "FISICO-QUIMICA", "EDUCACION TECNOLOGICA", "ARTES VISUALES", "MUSICA", "EDUCACION FISICA", "LENGUAS EXTRANJERAS: INGLES", "FORMACION ETICA Y CIUDADANA"],
+        "2° B": ["LENGUA Y LITERATURA", "MATEMATICA", "HISTORIA", "GEOGRAFIA", "BIOLOGIA", "FISICO-QUIMICA", "EDUCACION TECNOLOGICA", "ARTES VISUALES", "MUSICA", "EDUCACION FISICA", "LENGUAS EXTRANJERAS: INGLES", "FORMACION ETICA Y CIUDADANA"],
+        "3° A": ["LENGUA Y LITERATURA", "MATEMATICA", "HISTORIA", "GEOGRAFIA", "BIOLOGIA", "FISICO-QUIMICA", "EDUCACION TECNOLOGICA", "ARTES VISUALES", "MUSICA", "EDUCACION FISICA", "LENGUA EXTRANJERA: INGLES", "FORMACION ETICA Y CIUDADANA"],
+        "3° B": ["LENGUA Y LITERATURA", "MATEMATICA", "HISTORIA", "GEOGRAFIA", "BIOLOGIA", "FISICO-QUIMICA", "EDUCACION TECNOLOGICA", "ARTES VISUALES", "MUSICA", "EDUCACION FISICA", "LENGUA EXTRANJERA: INGLES", "FORMACION ETICA Y CIUDADANA"],
+        "4° A": ["FORMACION ETICA Y CIUDADANA", "LENGUAS EXTRANJERAS: INGLES", "LENGUA Y LITERATURA", "EDUCACION FISICA", "PSICOLOGIA", "HISTORIA", "MATEMATICA", "GEOGRAFIA", "ECONOMIA", "MUSICA", "BIOLOGIA", "FISICA", "ARTES VISUALES", "QUIMICA"],
+        "5° A": ["ECONOMIA II", "FILOSOFIA", "DERECHO", "LENGUAS EXTRANJERAS: INGLES", "TECNO. DE LA INFO. Y LA COMU.", "MATEMATICA", "HISTORIA", "FORMACION ETICA Y CIUDADANA", "GEOGRAFIA", "LITERATURA LATINOAMERICANA", "EDUCACION FISICA", "BIOLOGIA", "FISICA", "QUIMICA"],
+        "6° A": ["SOCIOLOGIA", "HISTORIA", "PRACTICAS EDUCATIVAS", "METODOLOGIA DE LA INV.", "FILOSOFIA II", "MATEMATICA", "LITERATURA ARGENTINA", "EDUCACION FISICA", "LENGUAS EXTRANJERAS: INGLES", "FORMACION ETICA Y CIUDADANA", "GEOGRAFIA", "GEOGRAFIA AMBIENTAL"]
+    };
+
+    // --- CONTROLES EN TIEMPO REAL PARA NOMBRE (MAYÚSCULA) Y DNI (SOLO NÚMEROS, MÁX. 8) ---
+    const inputNombre = document.getElementById('nombre');
+    inputNombre.addEventListener('input', function() {
+        const pos = this.selectionStart;
+        const enMayuscula = this.value.toUpperCase();
+        if (this.value !== enMayuscula) {
+            this.value = enMayuscula;
+            if (pos !== null) this.setSelectionRange(pos, pos);
+        }
+    });
+
+    const inputDni = document.getElementById('dni');
+    inputDni.addEventListener('input', function() {
+        const limpio = this.value.replace(/\D/g, '').slice(0, 8);
+        if (this.value !== limpio) {
+            this.value = limpio;
+        }
+    });
+
+    // --- UTILIDADES DE FECHAS (HORA ARGENTINA UTC-3) ---
+    const parsearFechaLimiteArg = (valorDatetimeLocal, esFin) => {
+        if (!valorDatetimeLocal) return null;
+        const base = String(valorDatetimeLocal).slice(0, 16);
+        const segundos = esFin ? ":59-03:00" : ":00-03:00";
+        return new Date(base + segundos);
+    };
+
+    const formatearFechaHoraLegible = (valorDatetimeLocal) => {
+        if (!valorDatetimeLocal) return "";
+        const base = String(valorDatetimeLocal).slice(0, 16);
+        const [fechaParte, horaParte] = base.split("T");
+        const [yyyy, mm, dd] = fechaParte.split("-");
+        return `${dd}/${mm}/${yyyy} ${horaParte} hs`;
+    };
+
+    const obtenerFechaRegistro = (registro) => {
+        if (registro.fechaInscripcion && typeof registro.fechaInscripcion.toDate === 'function') {
+            return registro.fechaInscripcion.toDate();
+        }
+        if (registro.fechaCliente) {
+            return new Date(registro.fechaCliente);
+        }
+        return null;
+    };
+
+    const formatearFechaTabla = (fechaObj) => {
+        if (!fechaObj || isNaN(fechaObj.getTime())) return '<span style="color:#94a3b8;">Sin fecha (anterior)</span>';
+        const dd = String(fechaObj.getDate()).padStart(2, '0');
+        const mm = String(fechaObj.getMonth() + 1).padStart(2, '0');
+        const yyyy = fechaObj.getFullYear();
+        const hh = String(fechaObj.getHours()).padStart(2, '0');
+        const mi = String(fechaObj.getMinutes()).padStart(2, '0');
+        return `${dd}/${mm}/${yyyy} ${hh}:${mi}`;
+    };
+
+    const formatearFechaExcel = (fechaObj) => {
+        if (!fechaObj || isNaN(fechaObj.getTime())) return 'Sin fecha (anterior)';
+        const dd = String(fechaObj.getDate()).padStart(2, '0');
+        const mm = String(fechaObj.getMonth() + 1).padStart(2, '0');
+        const yyyy = fechaObj.getFullYear();
+        const hh = String(fechaObj.getHours()).padStart(2, '0');
+        const mi = String(fechaObj.getMinutes()).padStart(2, '0');
+        return `${dd}/${mm}/${yyyy} ${hh}:${mi}`;
+    };
+
+    const obtenerEstadoPeriodo = () => {
+        if (configFechas.cierreManual) {
+            return { abierto: false, motivo: 'manual' };
+        }
+        const ahora = new Date();
+        const inicio = parsearFechaLimiteArg(configFechas.fechaInicio, false);
+        const fin = parsearFechaLimiteArg(configFechas.fechaFin, true);
+        if (!inicio || !fin || isNaN(inicio.getTime()) || isNaN(fin.getTime())) {
+            return { abierto: false, motivo: 'cerrado' };
+        }
+        if (ahora < inicio) {
+            return { abierto: false, motivo: 'aun_no_inicia' };
+        }
+        if (ahora > fin) {
+            return { abierto: false, motivo: 'finalizado' };
+        }
+        return { abierto: true, motivo: 'abierto' };
+    };
+
+    const estaEnPeriodoInscripcion = () => obtenerEstadoPeriodo().abierto;
+
+    const sincronizarInputsConfigAdmin = () => {
+        document.getElementById('configFechaInicio').value = String(configFechas.fechaInicio || "").slice(0, 16);
+        document.getElementById('configFechaFin').value = String(configFechas.fechaFin || "").slice(0, 16);
+        document.getElementById('configCierreManual').value = configFechas.cierreManual ? 'cerrado' : 'auto';
+    };
+
+    window.mostrarModalCerrado = (mensajePersonalizado = "") => {
+        const desdeTxt = formatearFechaHoraLegible(configFechas.fechaInicio);
+        const hastaTxt = formatearFechaHoraLegible(configFechas.fechaFin);
+        const estado = obtenerEstadoPeriodo();
+
+        let texto = mensajePersonalizado;
+        if (!texto) {
+            if (estado.motivo === 'aun_no_inicia') {
+                texto = `La inscripción aún no comenzó.<br><br>Estará habilitada desde el <b>${desdeTxt}</b> hasta el <b>${hastaTxt}</b>.`;
+            } else if (estado.motivo === 'manual') {
+                texto = `El período de inscripción fue cerrado por la institución.<br><br>Ante cualquier consulta, comunicate con Preceptoría o Secretaría.`;
+            } else {
+                texto = `El plazo límite de inscripción venció el <b>${hastaTxt}</b> y ya no es posible registrar nuevas inscripciones.<br><br>Ante cualquier consulta, comunicate con Preceptoría o Secretaría.`;
+            }
+        }
+        document.getElementById('modalCerradoTexto').innerHTML = texto;
+        document.getElementById('modalCerrado').style.display = 'flex';
+    };
+
+    window.cerrarModalCerrado = () => {
+        document.getElementById('modalCerrado').style.display = 'none';
+    };
+
+    const actualizarUIPeriodo = () => {
+        const aviso = document.getElementById('loginPeriodoAviso');
+        const btnEst = document.getElementById('btnEstudianteLogin');
+        const estadoAdmin = document.getElementById('configEstadoMsg');
+
+        if (!configCargada) {
+            aviso.className = "periodo-banner periodo-cargando";
+            aviso.innerHTML = "⏳ Verificando estado de la inscripción...";
+            btnEst.disabled = true;
+            btnEst.textContent = "⏳ Cargando...";
+            return;
+        }
+
+        const desdeTxt = formatearFechaHoraLegible(configFechas.fechaInicio);
+        const hastaTxt = formatearFechaHoraLegible(configFechas.fechaFin);
+        const estado = obtenerEstadoPeriodo();
+
+        if (estado.abierto) {
+            aviso.className = "periodo-banner periodo-abierto";
+            aviso.innerHTML = `📅 <b>Inscripción abierta</b><br>Desde el ${desdeTxt} hasta el ${hastaTxt}`;
+            btnEst.disabled = false;
+            btnEst.classList.remove('btn-cerrado');
+            btnEst.textContent = "👨‍🎓 Ingresar como Estudiante";
+            estadoAdmin.innerHTML = `Estado actual para estudiantes: <b style="color:#16a34a;">ABIERTA</b> (${desdeTxt} al ${hastaTxt})`;
+        } else {
+            aviso.className = "periodo-banner periodo-cerrado";
+            if (estado.motivo === 'aun_no_inicia') {
+                aviso.innerHTML = `⏳ <b>Inscripción aún no habilitada</b><br>Abre el ${desdeTxt} hasta el ${hastaTxt}`;
+            } else if (estado.motivo === 'manual') {
+                aviso.innerHTML = `🔒 <b>Período de inscripción cerrado</b><br>El acceso para estudiantes está deshabilitado.`;
+            } else {
+                aviso.innerHTML = `🔒 <b>Período de inscripción cerrado</b><br>El plazo finalizó el ${hastaTxt}.`;
+            }
+            btnEst.disabled = false;
+            btnEst.classList.add('btn-cerrado');
+            btnEst.textContent = "🔒 Período de Inscripción Cerrado";
+
+            const detalleMotivo = estado.motivo === 'manual' ? "CERRADA MANUALMENTE" : "CERRADA POR FECHA";
+            estadoAdmin.innerHTML = `Estado actual para estudiantes: <b style="color:#dc2626;">${detalleMotivo}</b> (${desdeTxt} al ${hastaTxt})`;
+
+            if (currentUser === 'student') {
+                window.logout();
+                window.mostrarModalCerrado("El período de inscripción acaba de finalizar y tu sesión fue cerrada automáticamente.");
+            }
+        }
+    };
+
+    // Respaldo por si la red tarda más de 4 segundos en responder al inicio
+    setTimeout(() => {
+        if (!configCargada) {
+            configCargada = true;
+            sincronizarInputsConfigAdmin();
+            actualizarUIPeriodo();
+        }
+    }, 4000);
+
+    // Escuchar configuración de fechas límite en tiempo real desde Firebase
+    onSnapshot(
+        configDocRef,
+        (snap) => {
+            if (snap.exists()) {
+                const data = snap.data();
+                if (data.fechaInicio && data.fechaFin) {
+                    configFechas.fechaInicio = data.fechaInicio;
+                    configFechas.fechaFin = data.fechaFin;
+                }
+                configFechas.cierreManual = Boolean(data.cierreManual);
+            }
+            configCargada = true;
+            sincronizarInputsConfigAdmin();
+            actualizarUIPeriodo();
+        },
+        (error) => {
+            console.warn("No se pudo leer la configuración de fechas, usando valores por defecto:", error);
+            configCargada = true;
+            sincronizarInputsConfigAdmin();
+            actualizarUIPeriodo();
+        }
+    );
+
+    // Verificar vencimiento cada 15 segundos sin pisar los campos que esté editando el Admin
+    setInterval(actualizarUIPeriodo, 15000);
+
+    window.extenderUnDia = () => {
+        const finInput = document.getElementById('configFechaFin');
+        const actual = parsearFechaLimiteArg(finInput.value || configFechas.fechaFin, false);
+        if (!actual || isNaN(actual.getTime())) return;
+        actual.setDate(actual.getDate() + 1);
+        const yyyy = actual.getFullYear();
+        const mm = String(actual.getMonth() + 1).padStart(2, '0');
+        const dd = String(actual.getDate()).padStart(2, '0');
+        const hh = String(actual.getHours()).padStart(2, '0');
+        const mi = String(actual.getMinutes()).padStart(2, '0');
+        finInput.value = `${yyyy}-${mm}-${dd}T${hh}:${mi}`;
+        document.getElementById('configCierreManual').value = 'auto';
+        window.mostrarExito("Se sumó 1 día al cierre. Presioná '💾 Guardar Período' para aplicarlo.");
+    };
+
+    window.guardarConfigFechas = async () => {
+        const inicio = document.getElementById('configFechaInicio').value;
+        const fin = document.getElementById('configFechaFin').value;
+        const cierreManual = document.getElementById('configCierreManual').value === 'cerrado';
+
+        if (!inicio || !fin) {
+            alert("⚠️ Debe completar tanto la fecha de inicio como la fecha de cierre.");
+            return;
+        }
+        if (parsearFechaLimiteArg(inicio, false) >= parsearFechaLimiteArg(fin, true)) {
+            alert("⚠️ La fecha de cierre debe ser posterior a la fecha de inicio.");
+            return;
+        }
+        const btn = document.getElementById('btnGuardarConfig');
+        btn.disabled = true; btn.textContent = "Guardando...";
+        try {
+            await setDoc(configDocRef, {
+                fechaInicio: inicio,
+                fechaFin: fin,
+                cierreManual,
+                actualizadoEn: serverTimestamp()
+            });
+            configFechas = { fechaInicio: inicio, fechaFin: fin, cierreManual };
+            actualizarUIPeriodo();
+            window.mostrarExito("¡Período de inscripción actualizado correctamente!");
+        } catch (error) {
+            alert("Error al guardar las fechas: " + error.message);
+        }
+        btn.disabled = false; btn.textContent = "💾 Guardar Período";
+    };
+
+    const cursoSelects = document.querySelectorAll('.curso-select');
+    cursoSelects.forEach(select => {
+        Object.keys(materiasPorCurso).forEach(curso => {
+            const option = document.createElement('option');
+            option.value = curso; option.textContent = curso; select.appendChild(option);
+        });
+        select.addEventListener('change', function() {
+            const targetId = this.getAttribute('data-target');
+            const materiaSelect = document.getElementById(targetId);
+            const cursoSeleccionado = this.value;
+            materiaSelect.innerHTML = '<option value="">Seleccionar materia...</option>';
+            if (cursoSeleccionado && materiasPorCurso[cursoSeleccionado]) {
+                materiasPorCurso[cursoSeleccionado].forEach(materia => {
+                    const option = document.createElement('option');
+                    option.value = materia; option.textContent = materia; materiaSelect.appendChild(option);
+                });
+                materiaSelect.disabled = false;
+            } else {
+                materiaSelect.innerHTML = '<option value="">Seleccione primero el curso...</option>';
+                materiaSelect.disabled = true;
+            }
+        });
+    });
+
+    // SISTEMA DE PESTAÑAS
+    window.switchTab = (tabId, btnId) => {
+        document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+        document.getElementById(tabId).classList.add('active');
+        document.getElementById(btnId).classList.add('active');
+    };
+
+    // LOGIN Y LOGOUT
+    window.showAdminLogin = () => { document.getElementById('adminLoginArea').style.display = 'block'; };
+    window.login = (role) => {
+        if (role === 'student') {
+            if (!configCargada) return;
+            if (!estaEnPeriodoInscripcion()) {
+                actualizarUIPeriodo();
+                window.mostrarModalCerrado();
+                return;
+            }
+        }
+        if (role === 'admin') {
+            const pass = document.getElementById('adminPass').value;
+            if (pass !== 'admin123') { alert("Contraseña incorrecta"); return; }
+        }
+        currentUser = role;
+        document.getElementById('loginView').style.display = 'none';
+        document.getElementById('appView').style.display = 'block';
+        
+        const isAdmin = (role === 'admin');
+        document.querySelectorAll('.admin-only').forEach(el => el.style.display = isAdmin ? 'block' : 'none');
+        document.querySelectorAll('.th-acciones').forEach(el => el.style.display = isAdmin ? 'table-cell' : 'none');
+        
+        if(isAdmin) {
+            document.getElementById('adminTabs').style.display = 'flex';
+            sincronizarInputsConfigAdmin();
+            if (!unsubscribeInscripciones) {
+                unsubscribeInscripciones = onSnapshot(
+                    inscripcionesCol,
+                    (snapshot) => {
+                        inscripciones = [];
+                        snapshot.forEach((docSnap) => { inscripciones.push({ id: docSnap.id, ...docSnap.data() }); });
+                        if(currentUser === 'admin') renderTabla();
+                    },
+                    (error) => {
+                        alert("⚠️ Error de conexión con Firebase: " + error.message + "\nVerificá las Reglas de Firestore.");
+                    }
+                );
+            } else {
+                renderTabla();
+            }
+        } else {
+            document.getElementById('adminTabs').style.display = 'none';
+            document.getElementById('tablaBody').innerHTML = '';
+        }
+        window.switchTab('tabInscripciones', 'btnTabInscripciones');
+    };
+
+    window.logout = () => {
+        currentUser = null;
+        if (unsubscribeInscripciones) {
+            unsubscribeInscripciones();
+            unsubscribeInscripciones = null;
+        }
+        inscripciones = [];
+        document.getElementById('adminPass').value = '';
+        document.getElementById('adminLoginArea').style.display = 'none';
+        document.getElementById('appView').style.display = 'none';
+        document.getElementById('loginView').style.display = 'block';
+        document.getElementById('tablaBody').innerHTML = '';
+        window.cancelarEdicion();
+        actualizarUIPeriodo();
+    };
+
+    window.mostrarModalExito = (nombre, dni, materiasGuardadas) => {
+        const resumen = document.getElementById('modalResumen');
+        const listaHtml = materiasGuardadas.map(m => `<li><b>${m.cursoA}</b> - ${m.materia}</li>`).join('');
+        resumen.innerHTML = `
+            <div><b>Alumno:</b> ${nombre}</div>
+            <div><b>DNI:</b> ${dni}</div>
+            <div style="margin-top: 6px;"><b>Materias inscriptas:</b></div>
+            <ul>${listaHtml}</ul>
+        `;
+        document.getElementById('modalExito').style.display = 'flex';
+    };
+
+    window.cerrarModalExito = () => {
+        document.getElementById('modalExito').style.display = 'none';
+    };
+
+    // --- CHEQUEO DE DUPLICADOS POR DNI + CURSO + MATERIA EN EL LLAMADO ACTUAL ---
+    const buscarMateriasDuplicadas = async (dni, materiasNuevas, idEdicion = "") => {
+        const q = query(inscripcionesCol, where("dni", "==", dni));
+        const snapExistentes = await getDocs(q);
+
+        const inicioPeriodo = parsearFechaLimiteArg(configFechas.fechaInicio, false);
+        const finPeriodo = parsearFechaLimiteArg(configFechas.fechaFin, true);
+        const hoyTexto = new Date().toDateString();
+
+        const clavesActivas = new Set();
+        snapExistentes.forEach((docSnap) => {
+            if (idEdicion && docSnap.id === idEdicion) return;
+            const reg = docSnap.data();
+            const fechaReg = obtenerFechaRegistro(reg);
+            if (!fechaReg || isNaN(fechaReg.getTime())) return;
+
+            const enLlamadoActual = inicioPeriodo && finPeriodo && fechaReg >= inicioPeriodo && fechaReg <= finPeriodo;
+            const mismoDia = fechaReg.toDateString() === hoyTexto;
+
+            if (enLlamadoActual || mismoDia) {
+                clavesActivas.add(`${reg.cursoA}|||${reg.materia}`);
+            }
+        });
+
+        return materiasNuevas.filter(m => clavesActivas.has(`${m.cursoA}|||${m.materia}`));
+    };
+
+    // GUARDAR EN FIREBASE (con validación de nombre/DNI, fechas, duplicados y timestamp del servidor)
+    document.getElementById('formInscripcion').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (currentUser === 'student' && !estaEnPeriodoInscripcion()) {
+            window.logout();
+            window.mostrarModalCerrado("El período de inscripción ya finalizó. No es posible enviar el formulario.");
+            return;
+        }
+
+        const nombre = inputNombre.value.toUpperCase().trim();
+        const dni = inputDni.value.replace(/\D/g, '').slice(0, 8);
+        inputNombre.value = nombre;
+        inputDni.value = dni;
+
+        if (!nombre) {
+            alert("⚠️ Por favor, ingresá el nombre del alumno.");
+            inputNombre.focus();
+            return;
+        }
+        if (!/^\d{1,8}$/.test(dni)) {
+            alert("⚠️ El DNI debe contener únicamente números, sin puntos ni espacios, y hasta 8 dígitos como máximo.");
+            inputDni.focus();
+            return;
+        }
+
+        const btnSubmit = document.getElementById('btnSubmit');
+        const textoOriginalBtn = btnSubmit.textContent;
+        btnSubmit.textContent = "Verificando..."; btnSubmit.disabled = true;
+
+        const cursoActual = document.getElementById('cursoActual').value;
+        const idEdicion = document.getElementById('registroId').value;
+
+        try {
+            const materiasSeleccionadas = [];
+            const setFormulario = new Set();
+            const maxLoop = idEdicion ? 1 : 3;
+
+            for (let i = 1; i <= maxLoop; i++) {
+                const box = document.getElementById('boxMat' + i);
+                if (box.style.display !== 'none') {
+                    const cursoA = document.getElementById('cursoA' + i).value;
+                    const materia = document.getElementById('materia' + i).value;
+                    if (cursoA && materia) {
+                        const clave = `${cursoA}|||${materia}`;
+                        if (setFormulario.has(clave)) {
+                            alert(`⚠️ Seleccionaste dos veces la misma materia (${cursoA} - ${materia}). Quitá la repetida antes de confirmar.`);
+                            btnSubmit.textContent = textoOriginalBtn; btnSubmit.disabled = false;
+                            return;
+                        }
+                        setFormulario.add(clave);
+                        materiasSeleccionadas.push({ cursoA, materia });
+                    }
+                }
+            }
+
+            const duplicadas = await buscarMateriasDuplicadas(dni, materiasSeleccionadas, idEdicion);
+            if (duplicadas.length > 0) {
+                const listado = duplicadas.map(m => `• ${m.cursoA} - ${m.materia}`).join('\n');
+                alert(`⚠️ El DNI ${dni} ya se encuentra inscripto en este llamado para:\n\n${listado}\n\nNo es posible inscribirse dos veces a la misma materia.`);
+                btnSubmit.textContent = textoOriginalBtn; btnSubmit.disabled = false;
+                return;
+            }
+
+            btnSubmit.textContent = "Guardando...";
+            if (idEdicion) {
+                await updateDoc(doc(db, "inscripciones", idEdicion), {
+                    nombre, dni, cursoActual,
+                    cursoA: materiasSeleccionadas[0].cursoA,
+                    materia: materiasSeleccionadas[0].materia
+                });
+                window.cancelarEdicion();
+                window.mostrarExito("¡Registro actualizado con éxito!");
+            } else {
+                const fechaCliente = new Date().toISOString();
+                for (const item of materiasSeleccionadas) {
+                    await addDoc(inscripcionesCol, {
+                        nombre, dni, cursoActual,
+                        cursoA: item.cursoA,
+                        materia: item.materia,
+                        fechaInscripcion: serverTimestamp(),
+                        fechaCliente
+                    });
+                }
+                document.getElementById('formInscripcion').reset();
+                window.resetMaterias();
+                window.mostrarModalExito(nombre, dni, materiasSeleccionadas);
+            }
+        } catch (error) { alert("Error al guardar: " + error.message); }
+        btnSubmit.textContent = "Confirmar Inscripción"; btnSubmit.disabled = false;
+    });
+
+    window.showNextMateria = () => {
+        if (document.getElementById('boxMat2').style.display === 'none') {
+            document.getElementById('boxMat2').style.display = 'block';
+            document.getElementById('cursoA2').required = true; document.getElementById('materia2').required = true;
+        } else if (document.getElementById('boxMat3').style.display === 'none') {
+            document.getElementById('boxMat3').style.display = 'block';
+            document.getElementById('cursoA3').required = true; document.getElementById('materia3').required = true;
+            document.getElementById('btnAddMateria').style.display = 'none';
+        }
+    };
+    window.hideMateria = (num) => {
+        document.getElementById('boxMat' + num).style.display = 'none';
+        document.getElementById('cursoA' + num).required = false; document.getElementById('materia' + num).required = false;
+        document.getElementById('cursoA' + num).value = ''; document.getElementById('materia' + num).innerHTML = '<option value="">Seleccione primero el curso...</option>';
+        document.getElementById('materia' + num).disabled = true; document.getElementById('btnAddMateria').style.display = 'block';
+    };
+    window.resetMaterias = () => {
+        window.hideMateria(2); window.hideMateria(3);
+        document.getElementById('materia1').innerHTML = '<option value="">Seleccione primero el curso...</option>';
+        document.getElementById('materia1').disabled = true; document.getElementById('btnAddMateria').style.display = 'block';
+    };
+    window.mostrarExito = (texto = "¡Inscripción cargada con éxito!") => {
+        const msg = document.getElementById('successMsg');
+        msg.textContent = texto;
+        msg.style.display = 'block';
+        setTimeout(() => msg.style.display = 'none', 3500);
+    };
+
+    window.editarRegistro = (id) => {
+        const registro = inscripciones.find(r => r.id === id);
+        if (registro) {
+            document.getElementById('registroId').value = registro.id;
+            inputNombre.value = (registro.nombre || '').toUpperCase();
+            inputDni.value = String(registro.dni || '').replace(/\D/g, '').slice(0, 8);
+            document.getElementById('cursoActual').value = registro.cursoActual;
+            document.getElementById('cursoA1').value = registro.cursoA;
+            document.getElementById('cursoA1').dispatchEvent(new Event('change'));
+            document.getElementById('materia1').value = registro.materia;
+            window.hideMateria(2); window.hideMateria(3); document.getElementById('btnAddMateria').style.display = 'none';
+            const btnSubmit = document.getElementById('btnSubmit');
+            btnSubmit.textContent = "Actualizar Registro"; btnSubmit.style.backgroundColor = "var(--edit)";
+            document.getElementById('btnCancel').style.display = "block"; window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+    };
+
+    window.cancelarEdicion = () => {
+        document.getElementById('formInscripcion').reset(); document.getElementById('registroId').value = '';
+        window.resetMaterias();
+        const btnSubmit = document.getElementById('btnSubmit'); btnSubmit.textContent = "Confirmar Inscripción";
+        btnSubmit.style.backgroundColor = "var(--primary)"; document.getElementById('btnCancel').style.display = "none";
+    };
+
+    window.eliminarRegistro = async (id) => {
+        if(confirm("¿Seguro que deseas eliminar esta inscripción?")) await deleteDoc(doc(db, "inscripciones", id));
+    };
+
+    // --- FILTRADO POR RANGO DE FECHAS ---
+    const filtrarPorRango = (lista, desdeVal, hastaVal) => {
+        if (!desdeVal && !hastaVal) return lista;
+        const fechaDesde = desdeVal ? new Date(desdeVal + "T00:00:00") : null;
+        const fechaHasta = hastaVal ? new Date(hastaVal + "T23:59:59.999") : null;
+
+        return lista.filter(reg => {
+            const fechaReg = obtenerFechaRegistro(reg);
+            if (!fechaReg || isNaN(fechaReg.getTime())) return false;
+            if (fechaDesde && fechaReg < fechaDesde) return false;
+            if (fechaHasta && fechaReg > fechaHasta) return false;
+            return true;
+        });
+    };
+
+    window.limpiarFiltroFechas = () => {
+        document.getElementById('filtroDesde').value = '';
+        document.getElementById('filtroHasta').value = '';
+        renderTabla();
+    };
+
+    window.renderTabla = () => {
+        if (currentUser !== 'admin') return;
+        const tablaBody = document.getElementById('tablaBody'); tablaBody.innerHTML = '';
+        const desdeVal = document.getElementById('filtroDesde').value;
+        const hastaVal = document.getElementById('filtroHasta').value;
+
+        const filtrados = filtrarPorRango(inscripciones, desdeVal, hastaVal);
+        const dataSorted = [...filtrados].sort((a, b) => {
+            if (a.cursoA !== b.cursoA) return a.cursoA.localeCompare(b.cursoA); return a.materia.localeCompare(b.materia);
+        });
+
+        document.getElementById('contadorInscriptos').textContent = `Mostrando ${dataSorted.length} de ${inscripciones.length} inscripciones registradas.`;
+
+        dataSorted.forEach(registro => {
+            const fechaObj = obtenerFechaRegistro(registro);
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${formatearFechaTabla(fechaObj)}</td>
+                <td><b>${registro.cursoA}</b></td><td>${registro.materia}</td>
+                <td>${(registro.nombre || '').toUpperCase()}</td><td>${registro.dni}</td><td>${registro.cursoActual}</td>
+                <td class="actions-cell" style="display: table-cell;">
+                    <button class="btn-edit" onclick="editarRegistro('${registro.id}')">Editar</button>
+                    <button class="btn-delete" onclick="eliminarRegistro('${registro.id}')">Eliminar</button>
+                </td>
+            `;
+            tablaBody.appendChild(tr);
+        });
+    };
+
+    window.exportarExcel = () => {
+        const desdeVal = document.getElementById('filtroDesde').value;
+        const hastaVal = document.getElementById('filtroHasta').value;
+        const filtrados = filtrarPorRango(inscripciones, desdeVal, hastaVal);
+
+        const dataToExport = filtrados.map(reg => ({
+            "Fecha": formatearFechaExcel(obtenerFechaRegistro(reg)),
+            "Curso Adeudado": reg.cursoA, "Materia": reg.materia, "Alumno": (reg.nombre || '').toUpperCase(), "DNI": reg.dni, "Curso Actual": reg.cursoActual
+        })).sort((a, b) => {
+            if (a["Curso Adeudado"] !== b["Curso Adeudado"]) return a["Curso Adeudado"].localeCompare(b["Curso Adeudado"]);
+            return a["Materia"].localeCompare(b["Materia"]);
+        });
+        const ws = XLSX.utils.json_to_sheet(dataToExport); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Inscripciones");
+        if(dataToExport.length > 0) ws['!autofilter'] = { ref: XLSX.utils.encode_range(XLSX.utils.decode_range(ws['!ref'])) };
+        ws['!cols'] = [ {wch: 18}, {wch: 15}, {wch: 30}, {wch: 25}, {wch: 12}, {wch: 15} ];
+        XLSX.writeFile(wb, "Planilla_General_Mesas.xlsx");
+    };
+
+    // --- GENERAR ACTA EN PDF DIRECTAMENTE CON VISTA PREVIA Y FIRMAS AL PIE ---
+    window.generarActaPDF = () => {
+        const escuela = document.getElementById('actaEscuela').value.toUpperCase();
+        const curso = document.getElementById('actaCurso').value;
+        const materia = document.getElementById('actaMateria').value;
+        let fecha = document.getElementById('actaFecha').value;
+        const turno = document.getElementById('actaTurno').value;
+        const condicion = document.getElementById('actaCondicion').value;
+        const actaDesde = document.getElementById('actaFiltroDesde').value;
+        const actaHasta = document.getElementById('actaFiltroHasta').value;
+
+        if(!curso || !materia || !fecha) {
+            alert("⚠️ Por favor, seleccione Curso, Materia y Fecha para generar el acta.");
+            return;
+        }
+
+        const [yy, mm, dd] = fecha.split('-');
+        const fechaFormat = `${dd}/${mm}/${yy}`;
+
+        const baseFiltrada = filtrarPorRango(inscripciones, actaDesde, actaHasta);
+        let alumnos = baseFiltrada.filter(r => r.cursoA === curso && r.materia === materia);
+        alumnos.sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''));
+
+        if(alumnos.length === 0) {
+            if(!confirm("No hay alumnos inscriptos en el sistema para esta materia (con el filtro seleccionado). ¿Desea generar el Acta en blanco para imprimir de todas formas?")) {
+                return;
+            }
+        }
+
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF('portrait', 'mm', 'a4');
+        
+        // --- ENCABEZADO ---
+        doc.setFontSize(14); doc.setFont("helvetica", "bold"); doc.text("ACTA VOLANTE DE EXAMEN", 105, 15, { align: 'center' });
+        doc.setFontSize(10); doc.setFont("helvetica", "normal"); doc.text(escuela, 14, 25);
+        
+        doc.text(`Año: `, 14, 32); doc.setFont("helvetica", "bold"); doc.text(curso, 23, 32); doc.setFont("helvetica", "normal");
+        doc.text(`Turno: `, 85, 32); doc.setFont("helvetica", "bold"); doc.text(turno, 97, 32); doc.setFont("helvetica", "normal");
+        doc.text(`Fecha: `, 150, 32); doc.setFont("helvetica", "bold"); doc.text(fechaFormat, 162, 32); doc.setFont("helvetica", "normal");
+        
+        doc.text(`Asignatura: `, 14, 39); doc.setFont("helvetica", "bold"); doc.text(materia, 34, 39); doc.setFont("helvetica", "normal");
+        doc.text(`Exámenes de alumnos: `, 115, 39); doc.setFont("helvetica", "bold"); doc.text(condicion, 154, 39); doc.setFont("helvetica", "normal");
+
+        // --- TABLA DE ALUMNOS ---
+        const rows = [];
+        const minRows = Math.max(22, alumnos.length);
+        for(let i = 0; i < minRows; i++) {
+            if (i < alumnos.length) {
+                rows.push([ i + 1, "", (alumnos[i].nombre || '').toUpperCase(), "", "", "", "", "", alumnos[i].dni ]);
+            } else {
+                rows.push([ i + 1, "", "", "", "", "", "", "", "" ]);
+            }
+        }
+
+        doc.autoTable({
+            startY: 45,
+            head: [
+                [
+                    {content: 'N° Orden', rowSpan: 2, styles: {valign: 'middle', halign: 'center'}},
+                    {content: 'N° Permiso', rowSpan: 2, styles: {valign: 'middle', halign: 'center'}},
+                    {content: 'Apellidos y Nombres', rowSpan: 2, styles: {valign: 'middle'}},
+                    {content: 'Calificaciones', colSpan: 3, styles: {halign: 'center'}},
+                    {content: 'Bolillas', colSpan: 2, styles: {halign: 'center'}},
+                    {content: 'Documento', rowSpan: 2, styles: {valign: 'middle', halign: 'center'}}
+                ],
+                ['Esc.', 'Oral', 'Prom.', 'Esc.', 'Oral']
+            ],
+            body: rows, theme: 'grid',
+            headStyles: { fillColor: [220, 220, 220], textColor: [0, 0, 0], lineWidth: 0.1, lineColor: [0,0,0], fontSize: 8 },
+            bodyStyles: { textColor: [0, 0, 0], lineWidth: 0.1, lineColor: [0,0,0], fontSize: 9, minCellHeight: 6 },
+            columnStyles: {
+                0: {cellWidth: 16, halign: 'center'}, 1: {cellWidth: 18}, 2: {cellWidth: 55, fontStyle: 'bold'},
+                3: {cellWidth: 12}, 4: {cellWidth: 12}, 5: {cellWidth: 12}, 6: {cellWidth: 12}, 7: {cellWidth: 12}, 8: {cellWidth: 32, halign: 'center'}
+            },
+            didDrawPage: function (data) {
+                let finalY = data.cursor.y;
+                if (finalY > 250) {
+                    doc.addPage();
+                    finalY = 20;
+                }
+
+                doc.setDrawColor(0, 0, 0);
+                doc.setLineWidth(0.5);
+                doc.rect(14, finalY, 181, 40);
+
+                doc.setFontSize(10);
+                doc.setFont("helvetica", "italic");
+                doc.text("A continuación del último alumno deberá firmar el Secretario", 105, finalY + 6, { align: 'center' });
+                
+                doc.setLineWidth(0.1);
+                doc.line(14, finalY + 8, 195, finalY + 8);
+
+                doc.setFont("helvetica", "normal");
+                doc.text("Presidente ....................................", 16, finalY + 16);
+                doc.text("Vocal ....................................", 85, finalY + 16);
+                
+                doc.text(".......... de ................................ de 20.......", 35, finalY + 28);
+
+                doc.line(145, finalY + 8, 145, finalY + 40);
+                
+                doc.text("Vocal: ...............................", 147, finalY + 14);
+                doc.text("Total de Alumnos: .........", 147, finalY + 22);
+                doc.text("Aprobados: ....................", 147, finalY + 28);
+                doc.text("Aplazados: ....................", 147, finalY + 34);
+                doc.text("Ausentes: ......................", 147, finalY + 39);
+            }
+        });
+        
+        // --- ABRIR VISTA PREVIA Y LIMPIAR FORMULARIO ---
+        const pdfBlob = doc.output('blob');
+        const pdfUrl = URL.createObjectURL(pdfBlob);
+        window.open(pdfUrl, '_blank');
+
+        document.getElementById('actaCurso').value = '';
+        document.getElementById('actaMateria').innerHTML = '<option value="">Seleccione primero el curso...</option>';
+        document.getElementById('actaMateria').disabled = true;
+        document.getElementById('actaFecha').value = '';
+        document.getElementById('actaTurno').value = 'MAÑANA';
+        document.getElementById('actaCondicion').value = 'REGULARES';
+    };
+</script>
+</body>
+</html>   
