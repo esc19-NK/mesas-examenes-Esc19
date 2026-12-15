@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inscripción a Mesas de Exámenes</title>
+    <!-- Librería para Exportar a Excel (Planilla General) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- Librerías para Generar PDF (Actas) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+    
+    <style>
+        :root {
+            --primary: #2563eb; --primary-hover: #1d4ed8;
+            --danger: #dc2626; --edit: #16a34a;
+            --bg: #f8fafc; --surface: #ffffff; --border: #e2e8f0;
+        }
+        body {
+            font-family: system-ui, -apple-system, sans-serif; background-color: var(--bg);
+            color: #333; max-width: 1000px; margin: 0 auto; padding: 20px; box-sizing: border-box;
+        }
+        .container {
+            background: var(--surface); padding: 24px; border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin-bottom: 24px;
+        }
+        h2 { margin-top: 0; color: #0f172a; }
+        .form-grid {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px; margin-bottom: 16px;
+        }
+        .form-group { display: flex; flex-direction: column; }
+        label { margin-bottom: 4px; font-size: 14px; font-weight: 500; }
+        input, select {
+            padding: 8px 12px; border: 1px solid var(--border); border-radius: 4px;
+            font-size: 14px; background-color: #fff; box-sizing: border-box;
+        }
+        select:disabled { background-color: #e2e8f0; cursor: not-allowed; }
+        
+        button {
+            padding: 10px 16px; border: none; border-radius: 4px;
+            font-weight: bold; cursor: pointer; color: white; transition: opacity 0.2s; box-sizing: border-box;
+        }
+        button:hover { opacity: 0.9; }
+        button:disabled { opacity: 0.55; cursor: not-allowed; }
+        .btn-submit { background-color: var(--primary); grid-column: 1 / -1; width: 100%; margin-top: 10px;}
+        .btn-add-materia { background-color: #64748b; margin-top: 5px; font-size: 13px; padding: 6px 12px; }
+        .btn-edit { background-color: var(--edit); padding: 6px 12px; font-size: 12px; margin-right: 4px; }
+        .btn-delete { background-color: var(--danger); padding: 6px 12px; font-size: 12px; }
+        .btn-cancel { background-color: #94a3b8; display: none; grid-column: 1 / -1; width: 100%; margin-top: 8px;}
+        .btn-export { background-color: #10b981; width: 100%; font-size: 16px; padding: 12px; margin-top: 20px;}
+        .btn-pdf { background-color: #d97706; width: 100%; font-size: 16px; padding: 12px; margin-top: 10px; grid-column: 1 / -1;}
+        .btn-secondary { background-color: #64748b; padding: 8px 14px; font-size: 13px; }
+        
+        .materia-box {
+            border: 1px solid #cbd5e1; padding: 15px; border-radius: 6px;
+            margin-bottom: 15px; background-color: #f1f5f9; position: relative;
+        }
+        .materia-box h4 { margin: 0 0 10px 0; font-size: 14px; color: #475569; }
+        .btn-remove-mat {
+            position: absolute; top: 12px; right: 15px; background: none;
+            color: var(--danger); border: none; cursor: pointer; font-size: 12px; padding: 0;
+        }
+        .btn-remove-mat:hover { color: #b91c1c; opacity: 1; text-decoration: underline; }
+
+        table {
+            width: 100%; border-collapse: collapse; background: var(--surface);
+            border-radius: 8px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin-top: 12px;
+        }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid var(--border); font-size: 14px; }
+        th { background-color: #f1f5f9; font-weight: 600; }
+        tr:hover { background-color: #f8fafc; }
+        
+        #successMsg {
+            display: none; background-color: #dcfce7; color: #166534; padding: 12px;
+            border-radius: 4px; margin-bottom: 16px; text-align: center; font-weight: bold;
+        }
+
+        /* Aviso de período de inscripción en Login */
+        .periodo-banner {
+            font-size: 13.5px; padding: 12px 14px; border-radius: 8px;
+            margin-bottom: 16px; line-height: 1.5; text-align: center;
+        }
+        .periodo-cargando {
+            background-color: #f1f5f9; color: #475569; border: 1px solid #cbd5e1;
+        }
+        .periodo-abierto {
+            background-color: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe;
+        }
+        .periodo-cerrado {
+            background-color: #fef2f2; color: #991b1b; border: 2px solid #fca5a5;
+        }
+        .btn-cerrado {
+            background-color: #94a3b8 !important;
+            color: #ffffff;
+        }
+
+        /* Paneles de configuración y filtro para Admin */
+        .admin-panel {
+            background: #f8fafc; border: 1px solid #cbd5e1; padding: 16px 20px;
+            border-radius: 8px; margin-bottom: 20px;
+        }
+        .admin-panel h3 { margin: 0 0 10px 0; font-size: 15px; color: #0f172a; }
+        .filter-bar {
+            display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end;
+        }
+        .filter-bar .form-group { flex: 1; min-width: 170px; }
+        .contador-badge {
+            margin-top: 10px; font-size: 13px; color: #475569; font-weight: 500;
+        }
+        .admin-config-actions {
+            display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center;
+        }
+
+        /* Modal de confirmación y avisos */
+        .modal-overlay {
+            display: none; position: fixed; inset: 0; background-color: rgba(15, 23, 42, 0.58);
+            z-index: 1000; align-items: center; justify-content: center; padding: 16px;
+        }
+        .modal-box {
+            background: #ffffff; border-radius: 10px; max-width: 440px; width: 100%;
+            padding: 28px 24px; text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            box-sizing: border-box;
+        }
+        .modal-icon { font-size: 46px; margin-bottom: 10px; }
+        .modal-title { margin: 0 0 8px 0; color: #166534; font-size: 22px; }
+        .modal-title-cerrado { margin: 0 0 8px 0; color: #991b1b; font-size: 21px; }
+        .modal-text { margin: 0 0 16px 0; color: #475569; font-size: 14px; line-height: 1.5; }
+        .modal-resumen {
+            background: #f8fafc; border: 1px solid var(--border); border-radius: 6px;
+            padding: 12px; text-align: left; font-size: 13px; color: #1e293b; margin-bottom: 18px;
+        }
+        .modal-resumen ul { margin: 6px 0 0 18px; padding: 0; }
+        .modal-resumen li { margin-bottom: 4px; }
+
+        /* Estilos de Login (centrado seguro en celular y PC) */
+        #loginView {
+            width: 92%; max-width: 430px; margin: 8vh auto 24px auto;
+            text-align: center; box-sizing: border-box;
+        }
+
+        /* Estilos de Pestañas (Tabs) */
+        .tabs-container {
+            display: none; /* Solo visible para admin */
+            margin-bottom: 20px; border-bottom: 2px solid var(--border);
+        }
+        .tab-btn {
+            background-color: transparent; color: #64748b; padding: 10px 20px; 
+            border: none; font
